@@ -3,194 +3,245 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CosmicVerify - Stellar Coordinates Verification</title>
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #0d0e15;
-            color: #e2e8f0;
-            padding: 20px;
-            max-width: 800px;
-            margin: 0 auto;
-        }
-        h1, h2 {
-            color: #6366f1;
-        }
-        .card {
-            background-color: #1e1b4b;
-            border: 1px solid #312e81;
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-        .form-group {
-            margin-bottom: 15px;
-        }
-        label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: 600;
-        }
-        input, select, textarea {
-            width: 100%;
-            padding: 8px;
-            border: 1px solid #4338ca;
-            border-radius: 4px;
-            background-color: #0f172a;
-            color: #f8fafc;
-            box-sizing: border-box;
-        }
-        button {
-            background-color: #4f46e5;
-            color: white;
-            border: none;
-            padding: 10px 15px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-        button:hover {
-            background-color: #4338ca;
-        }
-        .error {
-            color: #ef4444;
-            margin-top: 5px;
-            font-size: 0.9em;
-        }
-        .success {
-            color: #22c55e;
-            margin-top: 5px;
-            font-size: 0.9em;
-        }
-        .record-list {
-            margin-top: 20px;
-        }
-        .record-item {
-            background-color: #0f172a;
-            border-left: 4px solid #6366f1;
-            padding: 10px;
-            margin-bottom: 10px;
-            border-radius: 0 4px 4px 0;
-        }
-    </style>
+    <title>CosmicVerify — Premium Stellar Coordinates Registry</title>
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
-    <h1>CosmicVerify Portal</h1>
-    <p>Welcome to Level 1 Cosmic Coordinates Registry. Submit coordinates for server-side verification.</p>
 
-    <% if (typeof error !== 'undefined' && error) { %>
-        <div class="card" style="border-color: #ef4444;">
-            <p class="error"><strong>Error:</strong> <%= error %></p>
+    <header>
+        <div class="nav-container">
+            <div class="logo" onclick="window.location.hash = '#home'">CosmicVerify</div>
+            <nav>
+                <ul>
+                    <li><a href="#home" class="active">Home</a></li>
+                    <li><a href="#verify">Verify Coordinates</a></li>
+                    <li><a href="#dashboard">Dashboard</a></li>
+                    <li><a href="#login" id="navLogin">Login</a></li>
+                    <li><a href="#register" id="navRegister">Register</a></li>
+                </ul>
+            </nav>
         </div>
-    <% } %>
+    </header>
 
-    <% if (typeof success !== 'undefined' && success) { %>
-        <div class="card" style="border-color: #22c55e;">
-            <p class="success"><strong>Success:</strong> <%= success %></p>
-        </div>
-    <% } %>
+    <main>
+        <!-- SYSTEM NOTIFICATIONS -->
+        <% if (typeof error !== 'undefined' && error) { %>
+            <div class="card" style="border-color: var(--cosmic-danger); padding: 1.5rem; margin-bottom: 2rem;">
+                <p style="color: var(--cosmic-danger); margin: 0;"><strong>Error:</strong> <%= error %></p>
+            </div>
+        <% } %>
 
-    <div class="card">
-        <h2>Submit Verification Request</h2>
-        <form id="verifyForm" action="/verify" method="POST" onsubmit="return validateForm()">
-            <div class="form-group">
-                <label for="pilotName">Pilot Name / Entity</label>
-                <input type="text" id="pilotName" name="pilotName" required value="<%= typeof values !== 'undefined' ? values.pilotName : '' %>">
-                <div id="pilotError" class="error"></div>
+        <% if (typeof success !== 'undefined' && success) { %>
+            <div class="card" style="border-color: var(--cosmic-success); padding: 1.5rem; margin-bottom: 2rem;">
+                <p style="color: var(--cosmic-success); margin: 0;"><strong>Success:</strong> <%= success %></p>
+            </div>
+        <% } %>
+
+        <!-- SECTION 1: HOME VIEW -->
+        <section id="home-view" class="route-view active">
+            <div class="hero">
+                <h1>Stellar Coordination Registry</h1>
+                <p>Welcome to CosmicVerify. We provide automated star class classification, planetary data matching, and secure credentials for star explorers across the galaxy.</p>
+                <button onclick="window.location.hash = '#verify'">Register Coordinates ✦</button>
             </div>
 
-            <div class="form-group">
-                <label for="coordinateX">Coordinate X (Ascension: -180.00 to 180.00)</label>
-                <input type="number" step="0.01" id="coordinateX" name="coordinateX" required value="<%= typeof values !== 'undefined' ? values.coordinateX : '' %>">
-                <div id="xError" class="error"></div>
+            <div class="card">
+                <h2>Public Registry Submissions</h2>
+                <p>Below are recent coordination points submitted by pilots. Points go through background verification sweeps.</p>
+                
+                <div class="record-list">
+                    <% if (submissions && submissions.length > 0) { %>
+                        <% submissions.slice(0, 5).forEach(function(sub) { %>
+                            <div class="record-item">
+                                <div style="display: flex; justify-content: space-between; align-items: start;">
+                                    <strong>Entity: <%= sub.pilotName %></strong>
+                                    <span class="status-badge status-pending"><%= sub.status %></span>
+                                </div>
+                                <div style="font-size: 0.9rem; color: var(--text-secondary); margin: 0.5rem 0;">
+                                    Coordinates: <code>X: <%= sub.coordinateX %>, Y: <%= sub.coordinateY %></code> | Class: <strong>Class <%= sub.stellarClass %></strong>
+                                </div>
+                                <p style="font-size: 0.85rem; font-style: italic; margin: 0; color: var(--text-secondary);"><%= sub.description %></p>
+                            </div>
+                        <% }); %>
+                    <% } else { %>
+                        <p style="text-align: center; color: var(--text-secondary); padding: 2rem 0;">No cosmic coordinates registered yet. Be the first to verify your coordinates!</p>
+                    <% } %>
+                </div>
             </div>
+        </section>
 
-            <div class="form-group">
-                <label for="coordinateY">Coordinate Y (Declination: -90.00 to 90.00)</label>
-                <input type="number" step="0.01" id="coordinateY" name="coordinateY" required value="<%= typeof values !== 'undefined' ? values.coordinateY : '' %>">
-                <div id="yError" class="error"></div>
-            </div>
-
-            <div class="form-group">
-                <label for="stellarClass">Stellar Spectral Class</label>
-                <select id="stellarClass" name="stellarClass">
-                    <option value="O" <%= typeof values !== 'undefined' && values.stellarClass === 'O' ? 'selected' : '' %>>Class O (Blue - Hottest)</option>
-                    <option value="B" <%= typeof values !== 'undefined' && values.stellarClass === 'B' ? 'selected' : '' %>>Class B (Blue-White)</option>
-                    <option value="A" <%= typeof values !== 'undefined' && values.stellarClass === 'A' ? 'selected' : '' %>>Class A (White)</option>
-                    <option value="F" <%= typeof values !== 'undefined' && values.stellarClass === 'F' ? 'selected' : '' %>>Class F (Yellow-White)</option>
-                    <option value="G" <%= typeof values !== 'undefined' && values.stellarClass === 'G' ? 'selected' : '' %> <%= typeof values === 'undefined' ? 'selected' : '' %>>Class G (Yellow - e.g. Sun)</option>
-                    <option value="K" <%= typeof values !== 'undefined' && values.stellarClass === 'K' ? 'selected' : '' %>>Class K (Orange)</option>
-                    <option value="M" <%= typeof values !== 'undefined' && values.stellarClass === 'M' ? 'selected' : '' %>>Class M (Red - Coolest)</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="description">Target Description (Min 10 characters)</label>
-                <textarea id="description" name="description" rows="3" required><%= typeof values !== 'undefined' ? values.description : '' %></textarea>
-                <div id="descError" class="error"></div>
-            </div>
-
-            <button type="submit">Submit for Verification</button>
-        </form>
-    </div>
-
-    <div class="card">
-        <h2>Registered Submissions (Temporary Storage)</h2>
-        <div class="record-list">
-            <% if (submissions && submissions.length > 0) { %>
-                <% submissions.forEach(function(sub) { %>
-                    <div class="record-item">
-                        <strong>Entity:</strong> <%= sub.pilotName %> | 
-                        <strong>Coordinates:</strong> (<%= sub.coordinateX %>, <%= sub.coordinateY %>) | 
-                        <strong>Class:</strong> <%= sub.stellarClass %> <br>
-                        <strong>Status:</strong> <span style="color: #fbbf24;"><%= sub.status %></span> | 
-                        <strong>Submitted:</strong> <%= new Date(sub.timestamp).toLocaleTimeString() %> <br>
-                        <small><em><%= sub.description %></em></small>
+        <!-- SECTION 2: VERIFY COORDINATES FORM -->
+        <section id="verify-view" class="route-view">
+            <div class="card">
+                <h2>Register Coordinate Verification</h2>
+                <p>Provide exact declination and ascension metrics below. All inputs undergo client and server validation checks before being queued.</p>
+                
+                <form id="verifyForm" action="/verify" method="POST">
+                    <div class="form-group">
+                        <label for="pilotName">Pilot Name / Vessel Identifier</label>
+                        <input type="text" id="pilotName" name="pilotName" required value="<%= typeof values !== 'undefined' && values ? values.pilotName : '' %>">
+                        <span id="pilotError" class="error"></span>
                     </div>
-                <% }); %>
-            <% } else { %>
-                <p>No submissions registered yet.</p>
-            <% } %>
-        </div>
-    </div>
 
-    <script>
-        function validateForm() {
-            let isValid = true;
-            
-            // Clear previous errors
-            document.getElementById('pilotError').textContent = '';
-            document.getElementById('xError').textContent = '';
-            document.getElementById('yError').textContent = '';
-            document.getElementById('descError').textContent = '';
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div class="form-group">
+                            <label for="coordinateX">Ascension Coordinate X (-180.00 to 180.00)</label>
+                            <input type="number" step="0.01" id="coordinateX" name="coordinateX" required value="<%= typeof values !== 'undefined' && values ? values.coordinateX : '' %>">
+                            <span id="xError" class="error"></span>
+                        </div>
 
-            const pilotName = document.getElementById('pilotName').value.trim();
-            const coordX = parseFloat(document.getElementById('coordinateX').value);
-            const coordY = parseFloat(document.getElementById('coordinateY').value);
-            const description = document.getElementById('description').value.trim();
+                        <div class="form-group">
+                            <label for="coordinateY">Declination Coordinate Y (-90.00 to 90.00)</label>
+                            <input type="number" step="0.01" id="coordinateY" name="coordinateY" required value="<%= typeof values !== 'undefined' && values ? values.coordinateY : '' %>">
+                            <span id="yError" class="error"></span>
+                        </div>
+                    </div>
 
-            if (!pilotName) {
-                document.getElementById('pilotError').textContent = 'Pilot Name is required.';
-                isValid = false;
-            }
+                    <div class="form-group">
+                        <label for="stellarClass">Stellar Spectral Class</label>
+                        <select id="stellarClass" name="stellarClass">
+                            <option value="O" <%= typeof values !== 'undefined' && values && values.stellarClass === 'O' ? 'selected' : '' %>>Class O (Blue - Hottest, >30,000 K)</option>
+                            <option value="B" <%= typeof values !== 'undefined' && values && values.stellarClass === 'B' ? 'selected' : '' %>>Class B (Blue-White, 10,000 - 30,000 K)</option>
+                            <option value="A" <%= typeof values !== 'undefined' && values && values.stellarClass === 'A' ? 'selected' : '' %>>Class A (White, 7,500 - 10,000 K)</option>
+                            <option value="F" <%= typeof values !== 'undefined' && values && values.stellarClass === 'F' ? 'selected' : '' %>>Class F (Yellow-White, 6,000 - 7,500 K)</option>
+                            <option value="G" <%= typeof values === 'undefined' || !values || values.stellarClass === 'G' ? 'selected' : '' %>>Class G (Yellow - e.g. Sol, 5,200 - 6,000 K)</option>
+                            <option value="K" <%= typeof values !== 'undefined' && values && values.stellarClass === 'K' ? 'selected' : '' %>>Class K (Orange, 3,700 - 5,200 K)</option>
+                            <option value="M" <%= typeof values !== 'undefined' && values && values.stellarClass === 'M' ? 'selected' : '' %>>Class M (Red - Coolest, <3,700 K)</option>
+                        </select>
+                    </div>
 
-            if (isNaN(coordX) || coordX < -180 || coordX > 180) {
-                document.getElementById('xError').textContent = 'Coordinate X must be a number between -180 and 180.';
-                isValid = false;
-            }
+                    <div class="form-group">
+                        <label for="description">Target Description (Min 10 characters detailing anomaly)</label>
+                        <textarea id="description" name="description" rows="3" required><%= typeof values !== 'undefined' && values ? values.description : '' %></textarea>
+                        <span id="descError" class="error"></span>
+                    </div>
 
-            if (isNaN(coordY) || coordY < -90 || coordY > 90) {
-                document.getElementById('yError').textContent = 'Coordinate Y must be a number between -90 and 90.';
-                isValid = false;
-            }
+                    <button type="submit">Initialize Scanning ✦</button>
+                </form>
+            </div>
+        </section>
 
-            if (description.length < 10) {
-                document.getElementById('descError').textContent = 'Description must be at least 10 characters long.';
-                isValid = false;
-            }
+        <!-- SECTION 3: DASHBOARD VIEW -->
+        <section id="dashboard-view" class="route-view">
+            <div class="dashboard-grid">
+                <div>
+                    <div class="card">
+                        <h2>Your Coordinate Scanning Dashboard</h2>
+                        <p>Track your registered cosmic coordinates. Here you can edit details or withdraw submissions from the interstellar database.</p>
+                        
+                        <div class="record-list" id="dashboardRecordList">
+                            <% if (submissions && submissions.length > 0) { %>
+                                <% submissions.forEach(function(sub, index) { %>
+                                    <div class="record-item" data-index="<%= index %>">
+                                        <div style="display: flex; justify-content: space-between; align-items: start;">
+                                            <h3><%= sub.pilotName %></h3>
+                                            <span class="status-badge status-pending"><%= sub.status %></span>
+                                        </div>
+                                        <div style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--text-secondary);">
+                                            Position: <code>X: <%= sub.coordinateX %>, Y: <%= sub.coordinateY %></code> | Class: <strong><%= sub.stellarClass %></strong>
+                                        </div>
+                                        <p style="font-size: 0.9rem; font-style: italic; color: var(--text-secondary);"><%= sub.description %></p>
+                                        
+                                        <!-- Actions (CRUD mockup for now) -->
+                                        <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+                                            <button style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: transparent; border: 1px solid var(--cosmic-cyan); box-shadow: none; color: var(--cosmic-cyan);" onclick="alert('Auth & DB components are required to edit. Proceed to Sprint 3!')">Edit Parameters</button>
+                                            <button style="padding: 0.4rem 0.8rem; font-size: 0.8rem; background: transparent; border: 1px solid var(--cosmic-danger); box-shadow: none; color: var(--cosmic-danger);" onclick="alert('Auth & DB components are required to delete. Proceed to Sprint 3!')">Withdraw</button>
+                                        </div>
+                                    </div>
+                                <% }); %>
+                            <% } else { %>
+                                <p style="text-align: center; color: var(--text-secondary); padding: 2rem 0;">No active scanners found. Register coordinates to begin tracking.</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
 
-            return isValid;
-        }
-    </script>
+                <div>
+                    <div class="card" style="padding: 1.5rem;">
+                        <h3>Vessel Status</h3>
+                        <p style="font-size: 0.9rem;">Scanner status: <strong style="color: var(--cosmic-success)">ONLINE</strong></p>
+                        <p style="font-size: 0.9rem;">Active Beacons: <strong><%= submissions ? submissions.length : 0 %></strong></p>
+                        <p style="font-size: 0.9rem;">Authorized Pilot: <code>GUEST_USER</code></p>
+                        <hr style="border-color: var(--border-color); margin: 1rem 0;">
+                        <small style="color: var(--text-secondary)">Please log in to unlock advanced parameters, rate limiter checks, and API integration tools.</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: LOGIN VIEW -->
+        <section id="login-view" class="route-view">
+            <div class="card" style="max-width: 500px; margin: 0 auto;">
+                <h2>Pilot Authentication</h2>
+                <p>Enter your credentials to access secured deep-space coordinates tracking panels.</p>
+                
+                <form id="loginForm" action="/login" method="POST">
+                    <div class="form-group">
+                        <label for="loginEmail">Pilot Email Address</label>
+                        <input type="email" id="loginEmail" name="email" required placeholder="pilot@vessel.cosmic">
+                        <span id="loginEmailError" class="error"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="loginPassword">Access Code / Password</label>
+                        <input type="password" id="loginPassword" name="password" required placeholder="••••••••">
+                        <span id="loginPassError" class="error"></span>
+                    </div>
+
+                    <button type="submit" style="width: 100%; justify-content: center;">Log In ✦</button>
+                </form>
+                
+                <p style="font-size: 0.9rem; text-align: center; margin-top: 1.5rem; color: var(--text-secondary);">
+                    New Explorer? <a href="#register" style="color: var(--cosmic-cyan); text-decoration: none;">Register Vessel Account</a>
+                </p>
+            </div>
+        </section>
+
+        <!-- SECTION 5: REGISTER VIEW -->
+        <section id="register-view" class="route-view">
+            <div class="card" style="max-width: 500px; margin: 0 auto;">
+                <h2>Registry Enlistment</h2>
+                <p>Create a secure account on the Cosmic Registry network. Passwords must pass the cosmic secure validation analyzer.</p>
+                
+                <form id="registerForm" action="/register" method="POST">
+                    <div class="form-group">
+                        <label for="regEmail">Pilot Email Address</label>
+                        <input type="email" id="regEmail" name="email" required placeholder="pilot@vessel.cosmic">
+                        <span id="regEmailError" class="error"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regPassword">Secure Password</label>
+                        <input type="password" id="regPassword" name="password" required placeholder="••••••••">
+                        <div class="strength-meter-container">
+                            <div class="strength-bar"><div id="strengthFill" class="strength-fill"></div></div>
+                            <span id="strengthText" class="strength-text">Strength: None</span>
+                        </div>
+                        <span id="regPassError" class="error"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regConfirmPassword">Confirm Password</label>
+                        <input type="password" id="regConfirmPassword" name="confirmPassword" required placeholder="••••••••">
+                        <span id="regConfirmError" class="error"></span>
+                    </div>
+
+                    <button type="submit" style="width: 100%; justify-content: center;">Enlist Explorer ✦</button>
+                </form>
+
+                <p style="font-size: 0.9rem; text-align: center; margin-top: 1.5rem; color: var(--text-secondary);">
+                    Already registered? <a href="#login" style="color: var(--cosmic-cyan); text-decoration: none;">Log In</a>
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 CosmicVerify Registry. Part of the Cognifyz Space Development Intern Program.</p>
+    </footer>
+
+    <!-- Client-Side Routing and Script Logic -->
+    <script src="/js/app.js"></script>
 </body>
 </html>
