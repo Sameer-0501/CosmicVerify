@@ -1,28 +1,51 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
+const morgan = require('morgan');
+const NodeCache = require('node-cache');
 const dotenv = require('dotenv');
 
 // Load environment variables
 dotenv.config();
 
 const db = require('./db');
+const queue = require('./queue');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'cosmic-verification-secret-key-123';
 
-// Setup template engine
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+// Initialize in-memory cache for API endpoints (TTL: 10 seconds)
+const routeCache = new NodeCache({ stdTTL: 10 });
 
-// Middleware
+// Ensure logs folder exists and configure logger
+const logDir = path.join(__dirname, 'logs');
+if (!fs.existsSync(logDir)) {
+    fs.mkdirSync(logDir);
+}
+const accessLogStream = fs.createWriteStream(path.join(logDir, 'access.log'), { flags: 'a' });
+
+// Global Middlewares
+app.use(morgan('combined', { stream: accessLogStream }));
+app.use(morgan('dev'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(cookieParser());
+
+// Rate Limiting (Task 7: Advanced API features)
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // Limit each IP to 100 requests per window
+    message: { error: 'Too many scanner requests from this IP. Please try again in 15 minutes.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+app.use('/api/', apiLimiter);
 
 // Authentication Middleware
 function authenticateToken(req, res, next) {
@@ -61,16 +84,23 @@ app.get('/', async (req, res) => {
     try {
         let submissions = [];
         if (req.user) {
-            // Get user's own submissions
+            // Get user's own submissions in real-time (no caching for dashboard)
             submissions = await db.all(
                 'SELECT * FROM verifications WHERE user_id = ? ORDER BY timestamp DESC',
                 [req.user.id]
             );
         } else {
-            // Get last 5 public submissions
-            submissions = await db.all(
-                'SELECT * FROM verifications ORDER BY timestamp DESC LIMIT 5'
-            );
+            // Get last 5 public submissions with 10-second cache (Task 8: caching)
+            const cacheKey = 'public_submissions';
+            const cachedPublic = routeCache.get(cacheKey);
+            if (cachedPublic) {
+                submissions = cachedPublic;
+            } else {
+                submissions = await db.all(
+                    'SELECT * FROM verifications ORDER BY timestamp DESC LIMIT 5'
+                );
+                routeCache.set(cacheKey, submissions);
+            }
         }
 
         res.render('index', {
@@ -98,7 +128,6 @@ app.get('/', async (req, res) => {
 app.post('/register', async (req, res) => {
     const { email, password, confirmPassword } = req.body;
     
-    // Server-side validation
     if (!email || !password) {
         return res.status(400).render('index', {
             submissions: [],
@@ -120,7 +149,6 @@ app.post('/register', async (req, res) => {
     }
 
     try {
-        // Check if user already exists
         const existingUser = await db.get('SELECT * FROM users WHERE email = ?', [email.trim()]);
         if (existingUser) {
             return res.status(400).render('index', {
@@ -132,18 +160,18 @@ app.post('/register', async (req, res) => {
             });
         }
 
-        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
         
-        // Save user
         const result = await db.run(
             'INSERT INTO users (email, password) VALUES (?, ?)',
             [email.trim(), hashedPassword]
         );
 
-        // Sign JWT and set cookie
+        // Invalidate public registry cache
+        routeCache.del('public_submissions');
+
         const token = jwt.sign({ id: result.id, email: email.trim() }, JWT_SECRET, { expiresIn: '24h' });
-        res.cookie('token', token, { httpOnly: true, secure: false }); // secure: true in prod
+        res.cookie('token', token, { httpOnly: true, secure: false });
 
         res.redirect('/#dashboard');
     } catch (err) {
@@ -173,7 +201,6 @@ app.post('/login', async (req, res) => {
     }
 
     try {
-        // Find user
         const user = await db.get('SELECT * FROM users WHERE email = ?', [email.trim()]);
         if (!user) {
             return res.status(400).render('index', {
@@ -185,7 +212,6 @@ app.post('/login', async (req, res) => {
             });
         }
 
-        // Compare password
         const match = await bcrypt.compare(password, user.password);
         if (!match) {
             return res.status(400).render('index', {
@@ -197,7 +223,6 @@ app.post('/login', async (req, res) => {
             });
         }
 
-        // Sign JWT and set cookie
         const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '24h' });
         res.cookie('token', token, { httpOnly: true, secure: false });
 
@@ -239,7 +264,6 @@ app.get('/api/verifications', requireAuth, async (req, res) => {
 app.post('/api/verifications', requireAuth, async (req, res) => {
     const { pilotName, coordinateX, coordinateY, stellarClass, description } = req.body;
     
-    // Server-side validation
     const coordX = parseFloat(coordinateX);
     const coordY = parseFloat(coordinateY);
 
@@ -263,6 +287,9 @@ app.post('/api/verifications', requireAuth, async (req, res) => {
             [req.user.id, pilotName.trim(), coordX, coordY, stellarClass, description.trim(), 'Pending Verification']
         );
         
+        // Invalidate public registry cache
+        routeCache.del('public_submissions');
+
         const newRecord = await db.get('SELECT * FROM verifications WHERE id = ?', [result.id]);
         res.status(201).json(newRecord);
     } catch (err) {
@@ -292,7 +319,6 @@ app.put('/api/verifications/:id', requireAuth, async (req, res) => {
     }
 
     try {
-        // Confirm ownership
         const record = await db.get('SELECT * FROM verifications WHERE id = ? AND user_id = ?', [id, req.user.id]);
         if (!record) {
             return res.status(404).json({ error: 'Verification record not found or unauthorized.' });
@@ -304,6 +330,9 @@ app.put('/api/verifications/:id', requireAuth, async (req, res) => {
              WHERE id = ? AND user_id = ?`,
             [pilotName.trim(), coordX, coordY, stellarClass, description.trim(), id, req.user.id]
         );
+
+        // Invalidate public registry cache
+        routeCache.del('public_submissions');
 
         const updated = await db.get('SELECT * FROM verifications WHERE id = ?', [id]);
         res.json(updated);
@@ -317,13 +346,16 @@ app.delete('/api/verifications/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
 
     try {
-        // Confirm ownership
         const record = await db.get('SELECT * FROM verifications WHERE id = ? AND user_id = ?', [id, req.user.id]);
         if (!record) {
             return res.status(404).json({ error: 'Verification record not found or unauthorized.' });
         }
 
         await db.run('DELETE FROM verifications WHERE id = ? AND user_id = ?', [id, req.user.id]);
+        
+        // Invalidate public registry cache
+        routeCache.del('public_submissions');
+
         res.json({ success: true, message: 'Verification record successfully withdrawn.' });
     } catch (err) {
         res.status(500).json({ error: 'Database delete error' });
@@ -370,6 +402,9 @@ app.post('/verify', requireAuth, async (req, res) => {
             [req.user.id, pilotName.trim(), coordX, coordY, stellarClass, description.trim(), 'Pending Verification']
         );
 
+        // Invalidate public registry cache
+        routeCache.del('public_submissions');
+
         const updatedSubmissions = await db.all(
             'SELECT * FROM verifications WHERE user_id = ? ORDER BY timestamp DESC',
             [req.user.id]
@@ -394,7 +429,27 @@ app.post('/verify', requireAuth, async (req, res) => {
     }
 });
 
+// Start background task processor (Task 8: Background Tasks)
+queue.startQueueWorker();
+
 // Start server
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(`CosmicVerify server is running on http://localhost:${PORT}`);
+});
+
+// Handle graceful shutdown to clean up background worker interval
+process.on('SIGTERM', () => {
+    console.log('SIGTERM signal received: closing HTTP server and background workers.');
+    queue.stopQueueWorker();
+    server.close(() => {
+        console.log('HTTP server closed.');
+    });
+});
+process.on('SIGINT', () => {
+    console.log('SIGINT signal received: closing HTTP server and background workers.');
+    queue.stopQueueWorker();
+    server.close(() => {
+        console.log('HTTP server closed.');
+        process.exit(0);
+    });
 });
