@@ -1,0 +1,14 @@
+/* CosmicVerify Custom CSS - Foundation */
+:root {
+    --bg-primary: #0a0b10;
+    --bg-secondary: #121420;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --accent: #6366f1;
+}
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    margin: 0;
+    font-family: system-ui, -apple-system, sans-serif;
+}

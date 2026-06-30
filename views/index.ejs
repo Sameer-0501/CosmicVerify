@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CosmicVerify - Stellar Coordinates Verification</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0d0e15;
+            color: #e2e8f0;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1, h2 {
+            color: #6366f1;
+        }
+        .card {
+            background-color: #1e1b4b;
+            border: 1px solid #312e81;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #4338ca;
+            border-radius: 4px;
+            background-color: #0f172a;
+            color: #f8fafc;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4f46e5;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #4338ca;
+        }
+        .error {
+            color: #ef4444;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+        .success {
+            color: #22c55e;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+        .record-list {
+            margin-top: 20px;
+        }
+        .record-item {
+            background-color: #0f172a;
+            border-left: 4px solid #6366f1;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 0 4px 4px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>CosmicVerify Portal</h1>
+    <p>Welcome to Level 1 Cosmic Coordinates Registry. Submit coordinates for server-side verification.</p>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+        <div class="card" style="border-color: #ef4444;">
+            <p class="error"><strong>Error:</strong> <%= error %></p>
+        </div>
+    <% } %>
+
+    <% if (typeof success !== 'undefined' && success) { %>
+        <div class="card" style="border-color: #22c55e;">
+            <p class="success"><strong>Success:</strong> <%= success %></p>
+        </div>
+    <% } %>
+
+    <div class="card">
+        <h2>Submit Verification Request</h2>
+        <form id="verifyForm" action="/verify" method="POST" onsubmit="return validateForm()">
+            <div class="form-group">
+                <label for="pilotName">Pilot Name / Entity</label>
+                <input type="text" id="pilotName" name="pilotName" required value="<%= typeof values !== 'undefined' ? values.pilotName : '' %>">
+                <div id="pilotError" class="error"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="coordinateX">Coordinate X (Ascension: -180.00 to 180.00)</label>
+                <input type="number" step="0.01" id="coordinateX" name="coordinateX" required value="<%= typeof values !== 'undefined' ? values.coordinateX : '' %>">
+                <div id="xError" class="error"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="coordinateY">Coordinate Y (Declination: -90.00 to 90.00)</label>
+                <input type="number" step="0.01" id="coordinateY" name="coordinateY" required value="<%= typeof values !== 'undefined' ? values.coordinateY : '' %>">
+                <div id="yError" class="error"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="stellarClass">Stellar Spectral Class</label>
+                <select id="stellarClass" name="stellarClass">
+                    <option value="O" <%= typeof values !== 'undefined' && values.stellarClass === 'O' ? 'selected' : '' %>>Class O (Blue - Hottest)</option>
+                    <option value="B" <%= typeof values !== 'undefined' && values.stellarClass === 'B' ? 'selected' : '' %>>Class B (Blue-White)</option>
+                    <option value="A" <%= typeof values !== 'undefined' && values.stellarClass === 'A' ? 'selected' : '' %>>Class A (White)</option>
+                    <option value="F" <%= typeof values !== 'undefined' && values.stellarClass === 'F' ? 'selected' : '' %>>Class F (Yellow-White)</option>
+                    <option value="G" <%= typeof values !== 'undefined' && values.stellarClass === 'G' ? 'selected' : '' %> <%= typeof values === 'undefined' ? 'selected' : '' %>>Class G (Yellow - e.g. Sun)</option>
+                    <option value="K" <%= typeof values !== 'undefined' && values.stellarClass === 'K' ? 'selected' : '' %>>Class K (Orange)</option>
+                    <option value="M" <%= typeof values !== 'undefined' && values.stellarClass === 'M' ? 'selected' : '' %>>Class M (Red - Coolest)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Target Description (Min 10 characters)</label>
+                <textarea id="description" name="description" rows="3" required><%= typeof values !== 'undefined' ? values.description : '' %></textarea>
+                <div id="descError" class="error"></div>
+            </div>
+
+            <button type="submit">Submit for Verification</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Registered Submissions (Temporary Storage)</h2>
+        <div class="record-list">
+            <% if (submissions && submissions.length > 0) { %>
+                <% submissions.forEach(function(sub) { %>
+                    <div class="record-item">
+                        <strong>Entity:</strong> <%= sub.pilotName %> | 
+                        <strong>Coordinates:</strong> (<%= sub.coordinateX %>, <%= sub.coordinateY %>) | 
+                        <strong>Class:</strong> <%= sub.stellarClass %> <br>
+                        <strong>Status:</strong> <span style="color: #fbbf24;"><%= sub.status %></span> | 
+                        <strong>Submitted:</strong> <%= new Date(sub.timestamp).toLocaleTimeString() %> <br>
+                        <small><em><%= sub.description %></em></small>
+                    </div>
+                <% }); %>
+            <% } else { %>
+                <p>No submissions registered yet.</p>
+            <% } %>
+        </div>
+    </div>
+
+    <script>
+        function validateForm() {
+            let isValid = true;
+            
+            // Clear previous errors
+            document.getElementById('pilotError').textContent = '';
+            document.getElementById('xError').textContent = '';
+            document.getElementById('yError').textContent = '';
+            document.getElementById('descError').textContent = '';
+
+            const pilotName = document.getElementById('pilotName').value.trim();
+            const coordX = parseFloat(document.getElementById('coordinateX').value);
+            const coordY = parseFloat(document.getElementById('coordinateY').value);
+            const description = document.getElementById('description').value.trim();
+
+            if (!pilotName) {
+                document.getElementById('pilotError').textContent = 'Pilot Name is required.';
+                isValid = false;
+            }
+
+            if (isNaN(coordX) || coordX < -180 || coordX > 180) {
+                document.getElementById('xError').textContent = 'Coordinate X must be a number between -180 and 180.';
+                isValid = false;
+            }
+
+            if (isNaN(coordY) || coordY < -90 || coordY > 90) {
+                document.getElementById('yError').textContent = 'Coordinate Y must be a number between -90 and 90.';
+                isValid = false;
+            }
+
+            if (description.length < 10) {
+                document.getElementById('descError').textContent = 'Description must be at least 10 characters long.';
+                isValid = false;
+            }
+
+            return isValid;
+        }
+    </script>
+</body>
+</html>
