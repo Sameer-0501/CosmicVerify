@@ -19,6 +19,10 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'cosmic-verification-secret-key-123';
 
+// Setup template engine
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
 // Initialize in-memory cache for API endpoints (TTL: 10 seconds)
 const routeCache = new NodeCache({ stdTTL: 10 });
 
